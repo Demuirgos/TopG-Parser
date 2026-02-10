@@ -1,0 +1,24 @@
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.5.2.0
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MetaParser", "MetaParser.csproj", "{F99CC55B-20A9-A5CE-6447-F79B1CC41BD3}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{F99CC55B-20A9-A5CE-6447-F79B1CC41BD3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F99CC55B-20A9-A5CE-6447-F79B1CC41BD3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F99CC55B-20A9-A5CE-6447-F79B1CC41BD3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F99CC55B-20A9-A5CE-6447-F79B1CC41BD3}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {BAB2E624-EC36-4FE1-89F5-71F7A89B90B7}
+	EndGlobalSection
+EndGlobal

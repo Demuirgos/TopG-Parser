@@ -32,20 +32,20 @@ namespace MetaParser.SyntaxTree.Parser
                 return false;
             }
             index++;
-            identifier = new Identifier(code.Substring(start + 1, index - start - 1));
+            identifier = new Identifier(code.Substring(start + 1, index - start - 2));
             return true;
         }
 
         public static bool ParseString(string code, ref int index, out String str)
         {
-            if (code[index] != '"')
+            if (code[index] != '\'')
             {
                 str = null;
                 return false;
             }
             int start = index + 1;
             index++;
-            while (index < code.Length && code[index] != '"')
+            while (index < code.Length && code[index] != '\'')
             {
                 index++;
             }
@@ -212,21 +212,24 @@ namespace MetaParser.SyntaxTree.Parser
 
         private static bool ParseExpression(string code, ref int index, out TreeNode operand, bool excludeOperation = false, bool excludeQuantifier = false)
         {
-            if (ParseParentheses(code, ref index, out Parentheses parentheses))
-            {
-                operand = parentheses;
-                return true;
-            }
             if (!excludeOperation && ParseOperation(code, ref index, out Operation operation))
             {
                 operand = operation;
                 return true;
             }
+
             if (!excludeQuantifier && ParseQuantification(code, ref index, out Quantification quantification))
             {
                 operand = quantification;
                 return true;
             }
+
+            if (ParseParentheses(code, ref index, out Parentheses parentheses))
+            {
+                operand = parentheses;
+                return true;
+            }
+            
             if (ParseAtom(code, ref index, out Atom atom))
             {
                 operand = atom;
@@ -282,7 +285,7 @@ namespace MetaParser.SyntaxTree.Parser
 
         public static bool ParseGrammer(string code, out Grammar grammar)
         {
-            List<TreeNode> rules = new List<TreeNode>();
+            Dictionary<string, TreeNode> rules = new();
             List<string> lines = code.Split('\n')
                 .Select(line => line.Replace(" ", string.Empty)
                                     .Replace("\r", string.Empty)
@@ -294,14 +297,15 @@ namespace MetaParser.SyntaxTree.Parser
                 int index = 0;
                 if(ParseDefinition(line, ref index, out Definition definition))
                 {
-                    rules.Add(definition);
+                    rules.Add(definition.Name, definition.Value);
                 } else
                 {
                     grammar = null;
                     return false;
                 }
             }
-            grammar = new Grammar(rules.ToArray());
+
+            grammar = new Grammar(rules);
             return true;
         }
     }

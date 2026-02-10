@@ -1,5 +1,7 @@
 ﻿using System;
+using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
@@ -21,11 +23,11 @@ namespace MetaParser.SyntaxTree.Types
     VarDecl -> 'variable' & <Identifier>
     VarAss -> <Identifier> & ':=' & <Expression>
     RetStatement -> 'return' & <Expression>
-    Expression' -> <Number> | <Identifier> | <Bool> | <UnaryOperation> | <FunCall>
-    Expression -> <Expression'> | <BinaryOperation>
+    ExpressionLeft-> <Number> | <Identifier> | <Bool> | <UnaryOperation> | <FunCall>
+    Expression -> <ExpressionLeft> | <BinaryOperation>
     Number -> /[0-9]+/
     Bool -> 'true' | 'false'
-    BinaryOperation -> <Expression'> & <Operation> & <Expression>
+    BinaryOperation -> <ExpressionLeft> & <Operation> & <Expression>
     UnaryOperation -> <Operation> & <Expression>
     FunCall -> <Identifier> & '(' & Empty | <Params> & ')'
     Params -> <Param>+
@@ -33,18 +35,28 @@ namespace MetaParser.SyntaxTree.Types
      
     */
     public record TreeNode;
-    public record Grammar(TreeNode[] Rules) : TreeNode
+    public record Grammar(Dictionary<string, TreeNode> Rules)
     {
+        public bool TryGetValue(string key, [MaybeNullWhen(false)] out TreeNode value)
+        {
+            return Rules.TryGetValue(key, out value);
+        }
+
         public override string ToString()
         {
-            return string.Join("\n", Rules.Select(r => r.ToString()));
+            var sb = new StringBuilder();
+            foreach (var rule in Rules)
+            {
+                sb.AppendLine($"{rule.Key} -> {rule.Value}");
+            }
+            return sb.ToString();
         }
     }
     public record ExpressionNode : TreeNode;
-    public record Atom(string Value) : ExpressionNode;
-    public record Identifier(string Value) : Atom(Value);
-    public record Regex(string Value) : Atom(Value);
-    public record String(string Value) : Atom(Value);
+    public record Atom : ExpressionNode;
+    public record Identifier(string Value) : Atom;
+    public record String(string Value) : Atom;
+    public record Regex(string Value) : Atom;
     public record Operation(TreeNode[] Operands, Operator Operator) : ExpressionNode
     {
         public override string ToString()
@@ -52,7 +64,7 @@ namespace MetaParser.SyntaxTree.Types
             return string.Join($" {Operator} ", Operands.Select(o => o.ToString()));
         }
     }
-    public record Quantification(TreeNode Operands, Quantifier Operator) : ExpressionNode;
+    public record Quantification(TreeNode Operand, Quantifier Operator) : ExpressionNode;
     public record Parentheses(TreeNode Operand) : ExpressionNode;
     public record Definition(string Name, TreeNode Value) : TreeNode;
 
