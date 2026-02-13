@@ -25,15 +25,14 @@ var fullGrammar = @"
     VarAss -> <Identifier> & ':=' & <Expression>
     RetStatement -> 'return' & <Expression>
     ParenthesisExpression -> '(' & <Expression> & ')'
-    Expression -> <PrimaryExpression> & <BinaryTail>*
-    IdentifierOrCall -> <Identifier> & ('(' & (<Empty> | <Params>) & ')')?
-    PrimaryExpression -> <Number> | <IdentifierOrCall> | <Bool> | <UnaryOperation> | <ParenthesisExpression> 
+    Expression -> <PrimaryExpression> & <BinaryTail>
+    PrimaryExpression -> <Number> | <Bool> | <UnaryOperation> | <FunCall> | <Identifier> | <ParenthesisExpression>
     BinaryTail -> <Operation> & <PrimaryExpression>
     UnaryOperation -> <Operation> & <Expression>
     Number -> /[0-9]+/
     String -> '\'' & /[^']*/ & '\''
     Bool -> 'true' | 'false'
-    FunCall -> <Identifier> 
+    FunCall -> <Identifier> & '(' & (<Empty> | <Params>) & ')'
     Params -> <Param>+
     Param -> <Expression> & ','?
     Operation -> '%' | '+' | '-' | '*' | '/' | '==' | '!=' | '<' | '>' | '<=' | '>='";

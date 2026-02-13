@@ -24,7 +24,61 @@ namespace MetaParser.Analyzers
             return Task.FromResult<SyntaxAnalyzerError?>(result);
         }
 
-        public FirstSetConflictError? CheckConflicts()
+
+        private Dictionary<TreeNode, int> _specificityCache = new();
+        private int CalculateSpecificity(TreeNode node)
+        {
+            if(_specificityCache.TryGetValue(node, out var cachedSpecificity))
+            {
+                return cachedSpecificity;
+            }
+
+            var specificity = 0;
+            _specificityCache[node] = specificity;
+
+            switch (node)
+            {
+                case Operation op when op.Operator == Operator.And:
+                    // Sequences are more specific - sum of all operands
+                    specificity = op.Operands.Sum(CalculateSpecificity) + 10;
+                    break;
+                case Operation op when op.Operator == Operator.Or:
+                    // Choice - take minimum specificity
+                    specificity = op.Operands.Min(CalculateSpecificity);
+                    break;
+                case Quantification quant:
+                    // Quantifiers are less specific (can match empty)
+                    specificity = CalculateSpecificity(quant.Operand) - 5;
+                    break;
+                case Parentheses paren:
+                    specificity = CalculateSpecificity(paren.Operand);
+                    break;
+                case Identifier id:
+                    // Identifiers reference other rules - look them up
+                    if (context.Grammar.Rules.TryGetValue(id.Value, out var definition))
+                    {
+                        specificity = CalculateSpecificity(definition) + 1;
+                        break;
+                    }
+                    specificity = 1;
+                    break;
+                case SyntaxTree.Types.String str:
+                    // Literal strings are specific
+                    specificity = 5 + str.Value.Length;
+                    break;
+
+                case SyntaxTree.Types.Regex regex:
+                    specificity = 3;
+                    break;
+                default:
+                    return 1;
+            }
+
+            _specificityCache[node] = specificity;
+            return specificity;
+        }
+
+        private FirstSetConflictError? CheckConflicts()
         {
             foreach (var rule in context.Grammar.Rules)
             {
@@ -52,7 +106,12 @@ namespace MetaParser.Analyzers
                                 var firstSetJ = FirstOf(operation.Operands[j]);
                                 if (firstSetI.Intersect(firstSetJ).Any())
                                 {
-                                    return true; // Conflict detected
+                                    var specificityI = CalculateSpecificity(operation.Operands[i]);
+                                    var specificityJ = CalculateSpecificity(operation.Operands[j]);
+                                    if (specificityI <= specificityJ)
+                                    {
+                                        return true; // Conflict found
+                                    }
                                 }
                             }
                         }
