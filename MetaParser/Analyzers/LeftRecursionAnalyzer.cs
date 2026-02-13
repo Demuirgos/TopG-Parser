@@ -12,6 +12,9 @@ namespace MetaParser.Analyzers
 
         private readonly AnalyzerContext _context;
 
+        private Dictionary<string, List<string>> _graphRules = new Dictionary<string, List<string>>();
+        private Dictionary<string, List<string>> _leftRecursivePaths = new Dictionary<string, List<string>>();
+
         public LeftRecursionAnalyzer(AnalyzerContext ctx)
         {
             _context = ctx;
@@ -22,7 +25,7 @@ namespace MetaParser.Analyzers
         {
             foreach (var rule in grammar.Rules)
             {
-                _context.GraphRules[rule.Key] = ExtractReferences(rule.Value);
+                _graphRules[rule.Key] = ExtractReferences(rule.Value);
             }
         }
 
@@ -64,7 +67,7 @@ namespace MetaParser.Analyzers
                 BuildLeftDependencyGraph(rule.Key);
             }
 
-            if (_context.LeftRecursivePaths.Count > 0)
+            if (_leftRecursivePaths.Count > 0)
             {
                 return FindCycles();
             }
@@ -75,7 +78,7 @@ namespace MetaParser.Analyzers
         private SyntaxAnalyzerError? FindCycles()
         {
             Dictionary<string, bool?> visited = new Dictionary<string, bool?>();
-            foreach (var rule in _context.LeftRecursivePaths.Keys)
+            foreach (var rule in _leftRecursivePaths.Keys)
             {
                 if (!visited.ContainsKey(rule))
                 {
@@ -103,7 +106,7 @@ namespace MetaParser.Analyzers
             }
             visited[rule] = true;
 
-            if (_context.LeftRecursivePaths.TryGetValue(rule, out var dependencies))
+            if (_leftRecursivePaths.TryGetValue(rule, out var dependencies))
             {
                 path.Add(rule);
                 foreach (var dependency in dependencies)
@@ -124,7 +127,7 @@ namespace MetaParser.Analyzers
 
         public void BuildLeftDependencyGraph(string grammarName) 
         {
-            if (_context.GraphRules.TryGetValue(grammarName, out List<string> dependencies))
+            if (_graphRules.TryGetValue(grammarName, out List<string> dependencies))
             {
                 if(_context.Grammar.Rules.TryGetValue(grammarName, out TreeNode definition))
                 {
@@ -142,12 +145,12 @@ namespace MetaParser.Analyzers
                     {
                         if(!dependencyDefinition.IsTerminal(_context))
                         {
-                            if(_context.LeftRecursivePaths.ContainsKey(dependencyName))
+                            if(_leftRecursivePaths.ContainsKey(dependencyName))
                             {
-                                _context.LeftRecursivePaths[dependencyName].Add(grammarName);
+                                _leftRecursivePaths[dependencyName].Add(grammarName);
                             } else
                             {
-                                _context.LeftRecursivePaths[dependencyName] = new List<string> { grammarName };
+                                _leftRecursivePaths[dependencyName] = new List<string> { grammarName };
                             }
                         } else
                         {
