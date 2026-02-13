@@ -7,11 +7,11 @@ using MetaParser.SyntaxTree.Types;
 namespace MetaParser.Analyzers
 {
     [AnalyzerOrder(2)]
-    public class AliasAnalyzer(Grammar grammar) : ISyntaxAnalyzer
+    public class AliasAnalyzer(AnalyzerContext context) : ISyntaxAnalyzer
     {
         public Task<SyntaxAnalyzerError?> Analyze()
         {
-            foreach (var rule in grammar.Rules)
+            foreach (var rule in context.Grammar.Rules)
             {
                 var syntaxAnalyzerErrors = Analyze(rule.Key);
                 if(syntaxAnalyzerErrors is not null) {
@@ -23,7 +23,7 @@ namespace MetaParser.Analyzers
 
         private SyntaxAnalyzerError? Analyze(string grammarName)
         {
-            if (grammar.Rules.TryGetValue(grammarName, out TreeNode definition))
+            if (context.Grammar.Rules.TryGetValue(grammarName, out TreeNode definition))
             {
                 if (definition is Identifier id)
                 {

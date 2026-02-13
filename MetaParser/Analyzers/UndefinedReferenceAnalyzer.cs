@@ -7,12 +7,12 @@ using MetaParser.SyntaxTree.Types;
 namespace MetaParser.Analyzers
 {
     [AnalyzerOrder(1)]
-    public class UndefinedReferenceAnalyzer(Grammar grammar) : ISyntaxAnalyzer
+    public class UndefinedReferenceAnalyzer(AnalyzerContext context) : ISyntaxAnalyzer
     {
         private readonly Dictionary<string, bool> visited = new Dictionary<string, bool>();
         public async Task<SyntaxAnalyzerError?> Analyze()
         {
-            foreach (var rule in grammar.Rules)
+            foreach (var rule in context.Grammar.Rules)
             {
                 var syntaxAnalyzerErrors = Analyze(rule.Key);
                 if(syntaxAnalyzerErrors is not null) {
@@ -30,12 +30,12 @@ namespace MetaParser.Analyzers
                 visited[grammarName] = true; // Mark this rule as visited
             }
 
-            if (!grammar.Rules.ContainsKey(grammarName))
+            if (!context.Grammar.Rules.ContainsKey(grammarName))
             {
                 return new UndefinedReferenceError(grammarName);
             }
 
-            if (grammar.TryGetValue(grammarName, out TreeNode definition))
+            if (context.Grammar.TryGetValue(grammarName, out TreeNode definition))
             {
                 var rerror = TraverseNode(definition);
                 if (rerror is not null)

@@ -69,6 +69,12 @@ namespace MetaParser.SyntaxTree.Types
     public record Definition(string Name, TreeNode Value) : TreeNode;
 
 
-    public record Operator(char Value);
-    public record Quantifier(char Value);
+    public enum Operator
+    {
+        Or, And
+    }
+    public enum Quantifier
+    {
+        OneOrZero, OneOrMore, ZeroOrMore
+    }
 }

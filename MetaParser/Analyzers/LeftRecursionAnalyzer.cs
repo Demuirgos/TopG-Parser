@@ -9,23 +9,20 @@ namespace MetaParser.Analyzers
     [AnalyzerOrder(3)]
     public class LeftRecursionAnalyzer : ISyntaxAnalyzer
     {
-        private Dictionary<string, List<string>> _graphRules = new Dictionary<string, List<string>>();
-        private Dictionary<string, bool> _nullableNodes = new Dictionary<string, bool>();
-        private Dictionary<string, List<string>> _leftRecursivePaths = new Dictionary<string, List<string>>();
 
-        private Grammar _grammar;
+        private readonly AnalyzerContext _context;
 
-        public LeftRecursionAnalyzer(Grammar grammar)
+        public LeftRecursionAnalyzer(AnalyzerContext ctx)
         {
-            _grammar = grammar;
-            BuildGraph(grammar);
+            _context = ctx;
+            BuildGraph(_context.Grammar);
         }
 
         private void BuildGraph(Grammar grammar)
         {
             foreach (var rule in grammar.Rules)
             {
-                _graphRules[rule.Key] = ExtractReferences(rule.Value);
+                _context.GraphRules[rule.Key] = ExtractReferences(rule.Value);
             }
         }
 
@@ -62,17 +59,12 @@ namespace MetaParser.Analyzers
 
         public async Task<SyntaxAnalyzerError?> Analyze()
         {
-            foreach (var rule in _grammar.Rules)
-            {
-                IsNullable(rule.Key); // Precompute nullability for all rules
-            }
-
-            foreach (var rule in _grammar.Rules)
+            foreach (var rule in _context.Grammar.Rules)
             {
                 BuildLeftDependencyGraph(rule.Key);
             }
 
-            if (_leftRecursivePaths.Count > 0)
+            if (_context.LeftRecursivePaths.Count > 0)
             {
                 return FindCycles();
             }
@@ -83,7 +75,7 @@ namespace MetaParser.Analyzers
         private SyntaxAnalyzerError? FindCycles()
         {
             Dictionary<string, bool?> visited = new Dictionary<string, bool?>();
-            foreach (var rule in _leftRecursivePaths.Keys)
+            foreach (var rule in _context.LeftRecursivePaths.Keys)
             {
                 if (!visited.ContainsKey(rule))
                 {
@@ -111,7 +103,7 @@ namespace MetaParser.Analyzers
             }
             visited[rule] = true;
 
-            if (_leftRecursivePaths.TryGetValue(rule, out var dependencies))
+            if (_context.LeftRecursivePaths.TryGetValue(rule, out var dependencies))
             {
                 path.Add(rule);
                 foreach (var dependency in dependencies)
@@ -130,58 +122,13 @@ namespace MetaParser.Analyzers
         }
 
 
-        private bool IsNullable(string ruleName)
-        {
-            if (_nullableNodes.ContainsKey(ruleName))
-            {
-                return _nullableNodes[ruleName]; // Avoid infinite recursion in case of cycles
-            }
-
-            _nullableNodes[ruleName] = false;
-            if (_grammar.TryGetValue(ruleName, out TreeNode definition))
-            {
-                var result = _nullableNodes[ruleName] = IsNullableNode(definition);
-                return result;
-            }
-
-            return false;
-        }
-
-        private bool IsNullableNode(TreeNode definition)
-        {
-
-            switch (definition)
-            {
-                case Operation op:
-                    return op.Operands.All(IsNullableNode);
-                case Quantification quant:
-                    return true; // Quantifiers can be empty
-                case Parentheses paren:
-                    return IsNullableNode(paren.Operand);
-                case Atom atom:
-                    switch (atom)
-                    {
-                        case Identifier id:
-                            return IsNullable(id.Value);
-                        case SyntaxTree.Types.String str:
-                            return string.IsNullOrEmpty(str.Value);
-                        case Regex regex:
-                            return regex.Value == "^$"; // A regex that matches only the empty string
-                        default:
-                            return false; // Other atoms are not nullable
-                    }
-                default:
-                    throw new InvalidOperationException($"Unknown node type: {definition.GetType()}");
-            }
-        }
-
         public void BuildLeftDependencyGraph(string grammarName) 
         {
-            if (_graphRules.TryGetValue(grammarName, out List<string> dependencies))
+            if (_context.GraphRules.TryGetValue(grammarName, out List<string> dependencies))
             {
-                if(_grammar.Rules.TryGetValue(grammarName, out TreeNode definition))
+                if(_context.Grammar.Rules.TryGetValue(grammarName, out TreeNode definition))
                 {
-                    if(definition.IsTerminal())
+                    if(definition.IsTerminal(_context))
                     {
                         return; // Terminal rules cannot be left recursive
                     }
@@ -191,30 +138,29 @@ namespace MetaParser.Analyzers
                 {
                     var dependencyName = dependencies[i];
 
-                    if(_grammar.Rules.TryGetValue(dependencyName, out TreeNode dependencyDefinition))
+                    if(_context.Grammar.Rules.TryGetValue(dependencyName, out TreeNode dependencyDefinition))
                     {
-                        if(!dependencyDefinition.IsTerminal())
+                        if(!dependencyDefinition.IsTerminal(_context))
                         {
-                            if(_leftRecursivePaths.ContainsKey(dependencyName))
+                            if(_context.LeftRecursivePaths.ContainsKey(dependencyName))
                             {
-                                _leftRecursivePaths[dependencyName].Add(grammarName);
+                                _context.LeftRecursivePaths[dependencyName].Add(grammarName);
                             } else
                             {
-                                _leftRecursivePaths[dependencyName] = new List<string> { grammarName };
+                                _context.LeftRecursivePaths[dependencyName] = new List<string> { grammarName };
                             }
                         } else
                         {
                             break; // Terminal dependencies cannot lead to left recursion
                         }
-                    }
 
-                    
-                    if(!_nullableNodes[dependencyName])
-                    {
-                        break; 
-                    } else
-                    {
-                        continue;
+                        if(dependencyDefinition.IsNullable(_context))
+                        {
+                            continue; // Nullable dependencies can lead to left recursion, but we need to check the next dependency
+                        } else
+                        {
+                            break; // Non-nullable dependencies cannot lead to left recursion, so we can stop checking further dependencies
+                        }
                     }
                 }
             }

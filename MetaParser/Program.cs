@@ -12,10 +12,10 @@ var definition = @"
 
 var fullGrammar = @"
     Empty -> ''
-    Program -> <Empty> | <Function>+
+    Program -> <Function>+
     Function -> 'function' & <Identifier> & '(' & (<Args> |  <Empty>) & ')' & <Block>
     Args -> <Arg>+
-    Arg -> (<Identifier> & ',') | <Identifier>
+    Arg -> <Identifier> & ','?
     Identifier -> /[a-zA-Z]+/
     Block -> '{' & <Statement>* & '}'
     Statement -> (<IfStatement> | <ForStatement> | <VarDecl> | <VarAss> | <RetStatement>) & ';'
@@ -24,17 +24,19 @@ var fullGrammar = @"
     VarDecl -> 'variable' & <Identifier>
     VarAss -> <Identifier> & ':=' & <Expression>
     RetStatement -> 'return' & <Expression>
-    ExpressionLeft-> <Number> | <Identifier> | <Bool> | <UnaryOperation> | <FunCall>
-    Expression -> <Expression> | <ExpressionLeft> | <BinaryOperation>
+    ParenthesisExpression -> '(' & <Expression> & ')'
+    Expression -> <PrimaryExpression> & <BinaryTail>*
+    IdentifierOrCall -> <Identifier> & ('(' & (<Empty> | <Params>) & ')')?
+    PrimaryExpression -> <Number> | <IdentifierOrCall> | <Bool> | <UnaryOperation> | <ParenthesisExpression> 
+    BinaryTail -> <Operation> & <PrimaryExpression>
+    UnaryOperation -> <Operation> & <Expression>
     Number -> /[0-9]+/
     String -> '\'' & /[^']*/ & '\''
     Bool -> 'true' | 'false'
-    BinaryOperation -> <ExpressionLeft> & <Operation> & <Expression>
-    UnaryOperation -> <Operation> & <Expression>
-    FunCall -> <Identifier> & '(' & <Empty> | <Params> & ')'
+    FunCall -> <Identifier> 
     Params -> <Param>+
-    Param -> (<Expression> & ',') | <Expression>
-    Operation -> '+' | '-' | '*' | '/' | '==' | '!=' | '<' | '>' | '<=' | '>='";
+    Param -> <Expression> & ','?
+    Operation -> '%' | '+' | '-' | '*' | '/' | '==' | '!=' | '<' | '>' | '<=' | '>='";
 
 var result = Parser.ParseGrammer(fullGrammar, out var def);
 Console.WriteLine(def);

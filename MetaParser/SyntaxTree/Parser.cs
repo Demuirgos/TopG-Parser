@@ -109,7 +109,7 @@ namespace MetaParser.SyntaxTree.Parser
         {
             int start = index;
             List<TreeNode> operands = new List<TreeNode>();
-            Operator @operator = null;
+            Operator? @operator = null;
 
             bool parseOperation = false;
             while(ParseExpression(code, ref index, out TreeNode operand, true))// , excludeOperation: !parseOperation))
@@ -120,7 +120,7 @@ namespace MetaParser.SyntaxTree.Parser
                     break;
                 }
 
-                if(!ParseOperator(code, ref index, out Operator op) || (@operator is not null && op != @operator))
+                if(!ParseOperator(code, ref index, out Operator? op) || (@operator is not null && op != @operator))
                 {
                     break;
                 } else
@@ -137,12 +137,12 @@ namespace MetaParser.SyntaxTree.Parser
                 return false;
             }
 
-            operation = new Operation(operands.ToArray(), @operator);
+            operation = new Operation(operands.ToArray(), @operator.Value);
             return true;
 
         }
 
-        public static bool ParseOperator(string code, ref int index, out Operator op)
+        public static bool ParseOperator(string code, ref int index, out Operator? op)
         {
             char[] ops = { '&', '|'};
             if (index == code.Length || !ops.Contains(code[index]))
@@ -150,7 +150,15 @@ namespace MetaParser.SyntaxTree.Parser
                 op = null;
                 return false;
             }
-            op = new Operator(code[index]);
+
+
+            op = code[index] switch
+            {
+                '&' => Operator.And,
+                '|' => Operator.Or,
+                _ => throw new InvalidOperationException("Invalid operator")
+            };
+
             index++;
             return true;
         }
@@ -181,7 +189,7 @@ namespace MetaParser.SyntaxTree.Parser
             return true;
         }
 
-        public static bool ParseQuantifier(string code, ref int index, out Quantifier quantifier)
+        public static bool ParseQuantifier(string code, ref int index, out Quantifier? quantifier)
         {
             char[] quants = { '*', '+', '?' };
             if (index == code.Length || !quants.Contains(code[index]))
@@ -189,7 +197,15 @@ namespace MetaParser.SyntaxTree.Parser
                 quantifier = null;
                 return false;
             }
-            quantifier = new Quantifier(code[index]);
+
+            quantifier = code[index] switch
+            {
+                '*' => Quantifier.ZeroOrMore,
+                '+' => Quantifier.OneOrMore,
+                '?' => Quantifier.OneOrZero,
+                _ => throw new InvalidOperationException("Invalid quantifier")
+            };
+
             index++;
             return true;
         }
@@ -199,9 +215,9 @@ namespace MetaParser.SyntaxTree.Parser
             int start = index;
             if(ParseExpression(code, ref index, out TreeNode operand, excludeQuantifier: true, excludeOperation: true))
             {
-                if(ParseQuantifier(code, ref index, out Quantifier quantifier))
+                if(ParseQuantifier(code, ref index, out Quantifier? quantifier))
                 {
-                    quantification = new Quantification(operand, quantifier);
+                    quantification = new Quantification(operand, quantifier.Value);
                     return true;
                 }
             }

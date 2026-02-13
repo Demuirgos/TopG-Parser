@@ -7,13 +7,13 @@ using MetaParser.SyntaxTree.Types;
 namespace MetaParser.Analyzers
 {
     [AnalyzerOrder(-1)]
-    public class RecursionAnalyzer(Grammar grammar) : ISyntaxAnalyzer
+    public class RecursionAnalyzer(AnalyzerContext context) : ISyntaxAnalyzer
     {
         private Dictionary<string, bool> visited = new Dictionary<string, bool>();
 
         public async Task<SyntaxAnalyzerError?> Analyze()
         {
-            foreach (var rule in grammar.Rules)
+            foreach (var rule in context.Grammar.Rules)
             {
                 var syntaxAnalyzerErrors = Analyze(new List<string>(), rule.Key);
                 if(syntaxAnalyzerErrors is not null) {
@@ -38,7 +38,7 @@ namespace MetaParser.Analyzers
 
             path.Add(grammarName);
 
-            if (grammar.TryGetValue(grammarName, out TreeNode definition))
+            if (context.Grammar.TryGetValue(grammarName, out TreeNode definition))
             {
                 var error = TraverseNode(path, definition);
                 if (error is not null)
