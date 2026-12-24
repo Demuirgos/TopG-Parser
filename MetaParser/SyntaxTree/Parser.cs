@@ -301,6 +301,8 @@ namespace MetaParser.SyntaxTree.Parser
 
         public static bool ParseGrammer(string code, out Grammar grammar)
         {
+            grammar = new Grammar();
+
             Dictionary<string, TreeNode> rules = new();
             List<string> lines = code.Split('\n')
                 .Select(line => line.Replace(" ", string.Empty)
@@ -313,15 +315,13 @@ namespace MetaParser.SyntaxTree.Parser
                 int index = 0;
                 if(ParseDefinition(line, ref index, out Definition definition))
                 {
-                    rules.Add(definition.Name, definition.Value);
+                    _ = grammar.TryAdd(definition);
                 } else
                 {
                     grammar = null;
                     return false;
                 }
             }
-
-            grammar = new Grammar(rules);
             return true;
         }
     }

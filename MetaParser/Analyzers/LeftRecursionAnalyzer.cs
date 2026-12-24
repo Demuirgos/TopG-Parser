@@ -35,10 +35,21 @@ namespace MetaParser.Analyzers
 
             switch (node)
             {
-                case Operation op:
+                case Operation op when op.Operator == Operator.Or :
                     foreach (var operand in op.Operands)
                     {
                         references.AddRange(ExtractReferences(operand));
+                    }
+                    break;
+
+                case Operation op when op.Operator == Operator.And :
+                    foreach (var operand in op.Operands)
+                    {
+                        references.AddRange(ExtractReferences(operand)); // Only the first operand can lead to left recursion
+                        if (!operand.IsNullable(_context))
+                        {
+                            break; // If the operand is not nullable, we can stop checking further operands
+                        }
                     }
                     break;
                 case Quantification quant:
@@ -125,11 +136,11 @@ namespace MetaParser.Analyzers
         }
 
 
-        public void BuildLeftDependencyGraph(string grammarName) 
+        public void BuildLeftDependencyGraph(string grammarName)
         {
-            if (_graphRules.TryGetValue(grammarName, out List<string> dependencies))
+            if (_graphRules.TryGetValue(grammarName, out List<string>? dependencies))
             {
-                if(_context.Grammar.Rules.TryGetValue(grammarName, out TreeNode definition))
+                if(_context.Grammar.Rules.TryGetValue(grammarName, out TreeNode? definition))
                 {
                     if(definition.IsTerminal(_context))
                     {
@@ -137,32 +148,26 @@ namespace MetaParser.Analyzers
                     }
                 }
 
-                for(int i = 0; i < dependencies.Count; i++)
+                // `dependencies` is already the fully-resolved set of rule names reachable in
+                // leftmost position from `grammarName` (ExtractReferences already applied the
+                // nullability-gating for '&'-sequences, and includes every alternative of a
+                // top-level '|' unconditionally, since each alternative is an independent
+                // leftmost start). Every entry here is therefore a genuine leftmost dependency —
+                // there is no further nullability check to apply, and bailing out partway
+                // through the list (as a previous version of this loop did) silently drops real
+                // dependencies, such as an '|' alternative that comes after one that happens to
+                // be non-nullable.
+                foreach (var dependencyName in dependencies)
                 {
-                    var dependencyName = dependencies[i];
-
-                    if(_context.Grammar.Rules.TryGetValue(dependencyName, out TreeNode dependencyDefinition))
+                    if(_context.Grammar.Rules.TryGetValue(dependencyName, out TreeNode? dependencyDefinition)
+                        && !dependencyDefinition.IsTerminal(_context))
                     {
-                        if(!dependencyDefinition.IsTerminal(_context))
+                        if(_leftRecursivePaths.ContainsKey(dependencyName))
                         {
-                            if(_leftRecursivePaths.ContainsKey(dependencyName))
-                            {
-                                _leftRecursivePaths[dependencyName].Add(grammarName);
-                            } else
-                            {
-                                _leftRecursivePaths[dependencyName] = new List<string> { grammarName };
-                            }
+                            _leftRecursivePaths[dependencyName].Add(grammarName);
                         } else
                         {
-                            break; // Terminal dependencies cannot lead to left recursion
-                        }
-
-                        if(dependencyDefinition.IsNullable(_context))
-                        {
-                            continue; // Nullable dependencies can lead to left recursion, but we need to check the next dependency
-                        } else
-                        {
-                            break; // Non-nullable dependencies cannot lead to left recursion, so we can stop checking further dependencies
+                            _leftRecursivePaths[dependencyName] = new List<string> { grammarName };
                         }
                     }
                 }

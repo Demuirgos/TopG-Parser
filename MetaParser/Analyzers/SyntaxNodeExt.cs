@@ -46,7 +46,12 @@ namespace MetaParser.Analyzers
                         switch (atom)
                         {
                             case Identifier id:
-                                result = InnerLoop(id);
+                                // Nullability of a reference depends on the rule it points to,
+                                // not on the identifier atom itself — recursing on `id` here
+                                // would just re-hit the cache entry seeded for this same atom
+                                // a few lines up and always report `false`.
+                                result = context.Grammar.Rules.TryGetValue(id.Value, out var referenced)
+                                    && InnerLoop(referenced);
                                 break;
                             case SyntaxTree.Types.String str:
                                 result = string.IsNullOrEmpty(str.Value);

@@ -27,17 +27,24 @@ namespace MetaParser.Analyzers
 
         public async Task<SyntaxAnalyzerError?> Analyze()
         {
+            var collected = new List<SyntaxAnalyzerError>();
+
             foreach (var analyzer in analyzers.Values)
             {
                 var syntaxAnalyzerErrors = await Task.WhenAll(analyzer.Select(a => a.Analyze()));
-                if (syntaxAnalyzerErrors.Any(error => error is not null))
+                var found = syntaxAnalyzerErrors.Where(error => error is not null).Cast<SyntaxAnalyzerError>().ToArray();
+                collected.AddRange(found);
+
+                if (found.Any(error => error.Severity == AnalyzerSeverity.Error))
                 {
-                    return new CompoundError(syntaxAnalyzerErrors.Where(error => error is not null).ToArray());
+                    // Stop here: later analyzers assume a grammar this broken is already ruled out
+                    // (e.g. FirstSetAnalyzer indexes Grammar.Rules by name and would throw on an
+                    // undefined reference instead of reporting it cleanly).
+                    break;
                 }
-                
             }
-            return null;
-        
+
+            return collected.Count == 0 ? null : new CompoundError(collected.ToArray());
         }
     }
 }

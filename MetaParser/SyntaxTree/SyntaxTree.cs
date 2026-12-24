@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using System.Text;
@@ -37,6 +38,16 @@ namespace MetaParser.SyntaxTree.Types
     public record TreeNode;
     public record Grammar(Dictionary<string, TreeNode> Rules)
     {
+        public Grammar() : this(new Dictionary<string, TreeNode>()) { }
+
+        public bool TryAdd(Definition definition)
+        {
+            if (Rules.ContainsKey(definition.Name))
+                return false;
+            Rules.Add(definition.Name, definition.Value);
+            return true;
+        }
+
         public bool TryGetValue(string key, [MaybeNullWhen(false)] out TreeNode value)
         {
             return Rules.TryGetValue(key, out value);
@@ -47,27 +58,64 @@ namespace MetaParser.SyntaxTree.Types
             var sb = new StringBuilder();
             foreach (var rule in Rules)
             {
-                sb.AppendLine($"{rule.Key} -> {rule.Value}");
+                sb.AppendLine(rule.ToString());
             }
             return sb.ToString();
         }
     }
     public record ExpressionNode : TreeNode;
-    public record Atom : ExpressionNode;
-    public record Identifier(string Value) : Atom;
-    public record String(string Value) : Atom;
-    public record Regex(string Value) : Atom;
+    public record Atom(string Value) : ExpressionNode
+    {
+        public override string ToString()
+        {
+            return Value;
+        }
+    }
+    public record Identifier(string Value) : Atom(Value);
+    public record String(string Value) : Atom(Value);
+    public record Regex(string Value) : Atom(Value);
     public record Operation(TreeNode[] Operands, Operator Operator) : ExpressionNode
     {
         public override string ToString()
         {
-            return string.Join($" {Operator} ", Operands.Select(o => o.ToString()));
+            string opStr = Operator switch
+            {
+                Operator.Or => "|",
+                Operator.And => "&",
+                _ => throw new InvalidOperationException($"Unknown operator {Operator}")
+            };
+
+            return string.Join($" {opStr} ", Operands.Select(o => o.ToString()));
         }
     }
-    public record Quantification(TreeNode Operand, Quantifier Operator) : ExpressionNode;
-    public record Parentheses(TreeNode Operand) : ExpressionNode;
-    public record Definition(string Name, TreeNode Value) : TreeNode;
-
+    public record Quantification(TreeNode Operand, Quantifier Operator) : ExpressionNode 
+    {
+        public override string ToString()
+        {
+            string quantStr = Operator switch
+            {
+                Quantifier.OneOrZero => "?",
+                Quantifier.OneOrMore => "+",
+                Quantifier.ZeroOrMore => "*",
+                _ => throw new InvalidOperationException($"Unknown quantifier {Operator}")
+            };
+            return $"{Operand}{quantStr}";
+        }
+    }
+    public record Parentheses(TreeNode Operand) : ExpressionNode 
+    {
+        public override string ToString()
+        {
+            return $"({Operand})";
+        }
+    }
+    public record Definition(string Name, TreeNode Value) : TreeNode 
+    {
+        public override string ToString()
+        {
+            return $"{Name} -> {Value}";
+        }
+    }
 
     public enum Operator
     {
